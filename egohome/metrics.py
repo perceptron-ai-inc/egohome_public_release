@@ -4,11 +4,12 @@ Hand boxes: centroid hit fraction. Each gold (frame, hand) is a hit when the pre
 (linearly interpolated between the prediction's own frames, never extrapolated) has its centroid strictly inside the
 gold box. Score = hits / (gold frame-hands + predicted boxes outside the gold track's time range).
 
-Segments (subtask, hand action, hand caption): permissible subsegment Jaccard. A gold/predicted segment pair agrees when
+Segments (subtask, hand action, hand caption): permissible subsegment Dice (PSD). A gold/predicted segment pair agrees when
 the two overlap in time and their labels are accepted as the same activity (an LLM judge for subtasks and captions,
 the Ego4D verb class for actions). Score = (agreeing predicted time + agreeing gold time) / (total predicted time +
 total gold time), pooled over both hands for the per-hand tasks. Coarser and finer, but equally valid, segmentations
-of the same activity both score 1.
+of the same activity both score 1. The normalization is Dice-style (summed durations), so earlier releases that
+called this "permissible subsegment Jaccard" computed the same number.
 """
 
 from __future__ import annotations
@@ -112,7 +113,7 @@ def _clip_to(pred: list[Segment], gold: list[Segment]) -> list[Segment]:
     return [(max(p[0], g[0]), min(p[1], g[1]), p[2]) for p in pred for g in gold if min(p[1], g[1]) > max(p[0], g[0])]
 
 
-def permissible_subsegment_jaccard(
+def permissible_subsegment_dice(
     gold: dict[str, list[Segment]], pred: dict[str, list[Segment]], accept: Accept
 ) -> tuple[float, dict[str, float | None]]:
     """The score over all tracks, and the same score restricted to gold segments of each length bucket (predictions
@@ -194,3 +195,15 @@ def centroid_hit_fraction(gold: list[dict], pred: list[dict], fps: float) -> flo
             extra += len(p)
     total = hits + misses + extra
     return 1.0 if total == 0 else hits / total
+
+
+def permissible_subsegment_jaccard(
+    gold: dict[str, list[Segment]], pred: dict[str, list[Segment]], accept: Accept
+) -> tuple[float, dict[str, float | None]]:
+    """Deprecated name for :func:`permissible_subsegment_dice`, kept so existing code keeps working."""
+    import warnings
+
+    warnings.warn(
+        "permissible_subsegment_jaccard is renamed permissible_subsegment_dice", DeprecationWarning, stacklevel=2
+    )
+    return permissible_subsegment_dice(gold, pred, accept)
