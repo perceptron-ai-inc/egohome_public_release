@@ -5,9 +5,9 @@ Evaluation code for **EgoHome-2h**, 137 human-annotated egocentric household-cho
 | Task | Column | Unit | Metric |
 |---|---|---|---|
 | Hand boxes | `hand_boxes` | left / right box per frame, 30 fps | centroid hit fraction |
-| Subtasks | `subtasks` | open-vocabulary segments | permissible subsegment Jaccard (LLM label judge) |
-| Hand actions | `hand_actions` | left / right segments, Ego4D FHO verbs (118) | permissible subsegment Jaccard (verb class) |
-| Hand captions | `hand_captions` | left / right open-vocabulary segments | permissible subsegment Jaccard (LLM label judge) |
+| Subtasks | `subtasks` | open-vocabulary segments | PSD with an LLM label judge |
+| Hand actions | `hand_actions` | left / right segments, Ego4D FHO verbs (118) | PSD on Ego4D verb class |
+| Hand captions | `hand_captions` | left / right open-vocabulary segments | PSD with an LLM label judge |
 
 Dataset: [`PerceptronAI/EgoHome`](https://huggingface.co/datasets/PerceptronAI/EgoHome)
 
@@ -61,7 +61,7 @@ For each hand $h$, the prediction is a box track $\hat b_h(f)$, linearly interpo
 
 Because of the interpolation the score does not depend on the prediction's frame rate: a 1 fps track scores the same as a 30 fps one wherever the hand moves linearly between samples.
 
-### Subtasks, hand actions, hand captions: permissible subsegment Jaccard
+### Subtasks, hand actions, hand captions: permissible subsegment Dice (PSD)
 
 On a track $k$ (the single subtask track, or each hand), gold segments $g$ and predicted segments $p$ *agree* when they overlap and their labels are accepted as the same activity:
 
@@ -72,7 +72,7 @@ A(g,p) = \mathbb 1\big[\,|g\cap p|>0 \;\wedge\; J(\ell_g,\ell_p)\,\big]
 $J$ is the LLM judge for subtasks and captions. For actions, $J$ checks that both labels normalize to the same Ego4D verb class, and a verb outside the set never matches.
 
 ```math
-\mathrm{PSJ} \;=\; \frac{\displaystyle\sum_k\Big(\sum_{p\in P_k}\Big|\bigcup_{g:\,A(g,p)} g\cap p\Big| \;+\; \sum_{g\in G_k}\Big|\bigcup_{p:\,A(g,p)} g\cap p\Big|\Big)}{\displaystyle\sum_k\Big(\sum_{p\in P_k}|p| \;+\; \sum_{g\in G_k}|g|\Big)}
+\mathrm{PSD} \;=\; \frac{\displaystyle\sum_k\Big(\sum_{p\in P_k}\Big|\bigcup_{g:\,A(g,p)} g\cap p\Big| \;+\; \sum_{g\in G_k}\Big|\bigcup_{p:\,A(g,p)} g\cap p\Big|\Big)}{\displaystyle\sum_k\Big(\sum_{p\in P_k}|p| \;+\; \sum_{g\in G_k}|g|\Big)}
 ```
 
 Each predicted second is credited when some gold segment covering it agrees, and each gold second likewise. A prediction that splits a gold segment into finer, equally valid steps, or merges several into one, still scores 1. Label errors and timing errors both cost time on both sides.
@@ -131,7 +131,7 @@ Answers that ignore the video, scored with the same metrics and judge.
 ## Layout
 
 ```
-egohome/metrics.py    centroid hit fraction, permissible subsegment Jaccard (+ length buckets)
+egohome/metrics.py    centroid hit fraction, permissible subsegment Dice (+ length buckets)
 egohome/ego4d.py      the 118 Ego4D FHO verbs and an alias/inflection normalizer
 egohome/prompts.py    task prompts and the label-judge prompt
 egohome/judge.py      Gemini label judge (cached); any (gold, pred) -> bool callable works

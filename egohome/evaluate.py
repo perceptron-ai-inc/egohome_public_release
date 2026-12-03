@@ -19,7 +19,7 @@ from egohome.metrics import (
     centroid_hit_fraction,
     ego4d_verb_accept,
     label_pairs,
-    permissible_subsegment_jaccard,
+    permissible_subsegment_dice,
 )
 
 TASKS = ("hand_boxes", "subtasks", "hand_actions", "hand_captions")
@@ -64,7 +64,7 @@ def evaluate(gold: list[dict], preds: dict[str, dict], judge=None) -> dict:
                 scores.append(centroid_hit_fraction(g[task], p or [], g["fps"]) if p is not None else 0.0)
                 continue
             accept = ego4d_verb_accept if task == "hand_actions" else judge.accept(task)
-            score, by_len = permissible_subsegment_jaccard(tracks(task, g[task]), tracks(task, p), accept)
+            score, by_len = permissible_subsegment_dice(tracks(task, g[task]), tracks(task, p), accept)
             scores.append(score)
             for name, v in by_len.items():
                 if v is not None:
